@@ -1,52 +1,81 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { Bike, Store, User, UserPlus } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
+import { useToastActions } from '../hooks/useUI';
+import { useI18n } from '../i18n/i18nContextDef';
+import { USE_MOCKS, getDefaultAvatar, mapBackendRoleToUi, mapUiRoleToBackend } from '../constants';
+import { playNotificationChime } from '../utils/audio';
 import logoTransparent from '../assets/logo-transparent.png';
 
 export const RegisterPage = () => {
-  const { setCurrentUser, showToast } = useApp();
+  const { register, setDemoUser, loading } = useAuth();
+  const { showToast } = useToastActions();
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   const [role, setRole] = useState('client'); // 'client' | 'driver' | 'merchant'
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('+212 6 ');
+  const [phone, setPhone] = useState('+2126');
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('Casablanca');
   const [vehicle, setVehicle] = useState('Scooter Yamaha NMAX (Rapide)');
   const [cin, setCin] = useState('');
   const [password, setPassword] = useState('');
+  const [cguAcceptees, setCguAcceptees] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
+  const routeForRole = (uiRole) => {
+    if (uiRole === 'driver') return '/driver-dashboard';
+    if (uiRole === 'merchant') return '/merchant-dashboard';
+    return '/client-dashboard';
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
 
-    let avatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80';
-    let targetRoute = '/client-dashboard';
+    const sanitizedPhone = phone.replace(/\s+/g, '');
 
-    if (role === 'driver') {
-      avatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
-      targetRoute = '/driver-dashboard';
-    } else if (role === 'merchant') {
-      avatar = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80';
-      targetRoute = '/merchant-dashboard';
+    if (USE_MOCKS) {
+      const newUser = {
+        id: `usr_${Date.now()}`,
+        name,
+        phone: sanitizedPhone,
+        email,
+        role,
+        city,
+        vehicle: role === 'driver' ? vehicle : undefined,
+        cin: role === 'driver' ? cin : undefined,
+        storeName: role === 'merchant' ? `${name} Boutique` : undefined,
+        avatar: getDefaultAvatar(role),
+        deliveriesCount: 0,
+      };
+      setDemoUser(newUser);
+      playNotificationChime('success');
+      showToast('Bienvenue !', `Votre compte ${name} a été créé avec succès.`, 'success');
+      navigate(routeForRole(role));
+      return;
     }
 
-    const newUser = {
-      id: `usr_${Date.now()}`,
-      name,
-      phone,
-      email,
-      role,
-      city,
-      vehicle: role === 'driver' ? vehicle : undefined,
-      cin: role === 'driver' ? cin : undefined,
-      storeName: role === 'merchant' ? `${name} Boutique` : undefined,
-      avatar,
-      deliveriesCount: 0
-    };
-
-    setCurrentUser(newUser);
-    showToast('Bienvenue !', `Votre compte ${name} a été créé avec succès.`, 'success');
-    navigate(targetRoute);
+    try {
+      const response = await register({
+        nomComplet: name.trim(),
+        telephone: sanitizedPhone,
+        email: email.trim() || undefined,
+        motDePasse: password,
+        role: mapUiRoleToBackend(role),
+        cguAcceptees,
+      });
+      const uiRole = mapBackendRoleToUi(response.role);
+      playNotificationChime('success');
+      showToast('Bienvenue !', `Votre compte ${response.nomComplet} a été créé avec succès.`, 'success');
+      navigate(routeForRole(uiRole), { replace: true });
+    } catch (err) {
+      const message = err?.message || "Impossible de créer le compte.";
+      setErrorMsg(message);
+      showToast('Erreur d\'inscription', message, 'warning');
+    }
   };
 
   return (
@@ -55,47 +84,43 @@ export const RegisterPage = () => {
         <div style={{ background: 'white', border: '1px solid var(--oliv-gray-200)', borderRadius: 'var(--radius-xl)', padding: '2.5rem 2rem', maxWidth: '520px', width: '100%', boxShadow: 'var(--shadow-float)' }}>
           <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
             <img src={logoTransparent} alt="O'liv Maroc" style={{ height: '52px', margin: '0 auto 1rem', display: 'block' }} />
-            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--oliv-black)' }}>Créer votre compte O'liv</h2>
-            <p style={{ fontSize: '0.85rem', color: 'var(--oliv-gray-500)', marginTop: '4px' }}>Rejoignez la 1ère plateforme de livraison collaborative</p>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--oliv-black)' }}>{t('auth.registerTitle')}</h2>
+            <p style={{ fontSize: '0.85rem', color: 'var(--oliv-gray-500)', marginTop: '4px' }}>{t('auth.registerSubtitle')}</p>
           </div>
 
+          {errorMsg && (
+            <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.85rem', fontWeight: 600 }}>
+              {errorMsg}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit}>
-            {/* Account Type Selection */}
             <div className="form-group" style={{ marginBottom: '1rem' }}>
-              <label className="form-label">Vous souhaitez vous inscrire en tant que :</label>
+              <label className="form-label">{t('auth.roleQuestion')}</label>
               <div className="role-choice-boxes">
-                <div
-                  className={`role-choice-box ${role === 'client' ? 'selected' : ''}`}
-                  onClick={() => setRole('client')}
-                >
-                  <i className="fa-solid fa-user"></i>
+                <div className={`role-choice-box ${role === 'client' ? 'selected' : ''}`} onClick={() => setRole('client')}>
+                  <User size={20} style={{ margin: '0 auto 6px' }} />
                   <h5>Client (Expéditeur)</h5>
-                  <p>J'expédie des colis</p>
+                  <p>J&apos;expédie des colis</p>
                 </div>
 
-                <div
-                  className={`role-choice-box ${role === 'driver' ? 'selected' : ''}`}
-                  onClick={() => setRole('driver')}
-                >
-                  <i className="fa-solid fa-motorcycle"></i>
+                <div className={`role-choice-box ${role === 'driver' ? 'selected' : ''}`} onClick={() => setRole('driver')}>
+                  <Bike size={20} style={{ margin: '0 auto 6px' }} />
                   <h5>Livreur (Transporteur)</h5>
                   <p>Je livre et je gagne</p>
                 </div>
 
-                <div
-                  className={`role-choice-box ${role === 'merchant' ? 'selected' : ''}`}
-                  onClick={() => setRole('merchant')}
-                >
-                  <i className="fa-solid fa-store"></i>
+                <div className={`role-choice-box ${role === 'merchant' ? 'selected' : ''}`} onClick={() => setRole('merchant')}>
+                  <Store size={20} style={{ margin: '0 auto 6px' }} />
                   <h5>Marchand (Boutique)</h5>
-                  <p>E-commerce & COD</p>
+                  <p>E-commerce &amp; COD</p>
                 </div>
               </div>
             </div>
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Nom complet <span className="req">*</span></label>
+                <label className="form-label">{t('auth.fullName')} <span className="req">*</span></label>
                 <input
                   type="text"
                   className="form-input"
@@ -107,11 +132,11 @@ export const RegisterPage = () => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Téléphone (+212) <span className="req">*</span></label>
+                <label className="form-label">{t('auth.phone')} <span className="req">*</span></label>
                 <input
                   type="tel"
                   className="form-input"
-                  placeholder="+212 6 XX XX XX XX"
+                  placeholder="+212612345678"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   required
@@ -121,7 +146,7 @@ export const RegisterPage = () => {
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Adresse Email <span className="req">*</span></label>
+                <label className="form-label">{t('auth.email')} <span className="req">*</span></label>
                 <input
                   type="email"
                   className="form-input"
@@ -133,7 +158,7 @@ export const RegisterPage = () => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Ville de résidence <span className="req">*</span></label>
+                <label className="form-label">{t('auth.city')} <span className="req">*</span></label>
                 <select className="form-select" value={city} onChange={(e) => setCity(e.target.value)}>
                   <option value="Casablanca">Casablanca</option>
                   <option value="Rabat">Rabat</option>
@@ -145,7 +170,6 @@ export const RegisterPage = () => {
               </div>
             </div>
 
-            {/* Extra driver fields */}
             {role === 'driver' && (
               <div style={{ background: '#fafaf9', border: '1px solid var(--oliv-gray-200)', borderRadius: 'var(--radius-md)', padding: '1rem', marginBottom: '1rem' }}>
                 <div className="form-row">
@@ -160,7 +184,7 @@ export const RegisterPage = () => {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Numéro CIN / Pièce d'identité <span className="req">*</span></label>
+                    <label className="form-label">Numéro CIN / Pièce d&apos;identité <span className="req">*</span></label>
                     <input
                       type="text"
                       className="form-input"
@@ -174,26 +198,37 @@ export const RegisterPage = () => {
               </div>
             )}
 
-            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-              <label className="form-label">Mot de passe (Minimum 6 caractères) <span className="req">*</span></label>
+            <div className="form-group" style={{ marginBottom: '1rem' }}>
+              <label className="form-label">Mot de passe (Minimum 8 caractères) <span className="req">*</span></label>
               <input
                 type="password"
                 className="form-input"
                 placeholder="••••••••"
+                minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
 
-            <button type="submit" className="btn btn-black" style={{ width: '100%', fontSize: '0.95rem', padding: '0.75rem' }}>
-              <i className="fa-solid fa-user-plus"></i> Créer mon compte
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: 'var(--oliv-gray-500)', marginBottom: '1.25rem', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={cguAcceptees}
+                onChange={(e) => setCguAcceptees(e.target.checked)}
+                required
+              />
+              <span>{t('auth.acceptTerms')}</span>
+            </label>
+
+            <button type="submit" disabled={loading} className="btn btn-black" style={{ width: '100%', fontSize: '0.95rem', padding: '0.75rem' }}>
+              <UserPlus size={16} /> {loading ? t('common.loading') : t('auth.submitRegister')}
             </button>
 
             <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.85rem', color: 'var(--oliv-gray-500)' }}>
-              Vous avez déjà un compte ?{' '}
+              {t('auth.hasAccount')}{' '}
               <NavLink to="/login" style={{ color: 'var(--oliv-black)', fontWeight: 800, textDecoration: 'underline' }}>
-                Se connecter
+                {t('auth.signInLink')}
               </NavLink>
             </div>
           </form>
