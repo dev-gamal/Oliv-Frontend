@@ -1,7 +1,11 @@
-import api from '../api/axios';
+import api, { performSingleFlightRefresh } from '../api/axios';
+import bareApi from '../api/bareAxios';
+import { STORAGE_KEYS } from '../constants';
+import { clearAccessToken, getAccessToken, setAccessToken } from './tokenStore';
 
-const TOKEN_KEY = 'oliv_token';
-const USER_KEY = 'oliv_user';
+const USER_KEY = STORAGE_KEYS.AUTH_USER;
+const LEGACY_TOKEN_KEY = 'oliv_token';
+const LEGACY_USER_KEY = 'oliv_user';
 
 export const authService = {
   /**
@@ -11,7 +15,7 @@ export const authService = {
    */
   async login(credentials) {
     const response = await api.post('/auth/login', credentials);
-    if (response.data && response.data.accessToken) {
+    if (response.data?.accessToken) {
       this.saveSession(response.data);
     }
     return response.data;
@@ -24,17 +28,28 @@ export const authService = {
    */
   async register(data) {
     const response = await api.post('/auth/register', data);
-    if (response.data && response.data.accessToken) {
+    if (response.data?.accessToken) {
       this.saveSession(response.data);
     }
     return response.data;
   },
 
   /**
-   * Enregistre le token et les données utilisateur dans le stockage local
+   * Renouvelle l'accessToken via le cookie HttpOnly de refresh (instance bareApi sans intercepteur)
+   * @returns {Promise<AuthResponse>}
+   */
+  async refreshSession() {
+    return performSingleFlightRefresh();
+  },
+
+  /**
+   * Enregistre l'accessToken en mémoire et les métadonnées non sensibles sous oliv_auth_user.
+   * Nettoie aussi les anciennes clés héritées si présentes.
    */
   saveSession(authResponse) {
-    localStorage.setItem(TOKEN_KEY, authResponse.accessToken);
+    setAccessToken(authResponse.accessToken);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_USER_KEY);
     localStorage.setItem(
       USER_KEY,
       JSON.stringify({
@@ -46,22 +61,28 @@ export const authService = {
   },
 
   /**
-   * Déconnexion locale
+   * Déconnexion complète (révoque la famille de refresh tokens côté serveur et purge la session locale)
    */
-  logout() {
-    localStorage.removeItem(TOKEN_KEY);
+  async logout() {
+    clearAccessToken();
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    try {
+      await bareApi.post('/auth/logout', null);
+    } catch {
+      // Déconnexion locale déjà effectuée même si le backend est inaccessible
+    }
   },
 
   /**
-   * Récupère le token JWT actuel
+   * Récupère le token JWT actuel en mémoire
    */
   getToken() {
-    return localStorage.getItem(TOKEN_KEY);
+    return getAccessToken();
   },
 
   /**
-   * Récupère les données de l'utilisateur connecté
+   * Récupère les métadonnées de l'utilisateur authentifié (oliv_auth_user)
    */
   getCurrentUser() {
     const userStr = localStorage.getItem(USER_KEY);
@@ -73,10 +94,10 @@ export const authService = {
   },
 
   /**
-   * Vérifie si un utilisateur est authentifié
+   * Vérifie si un utilisateur possède un accessToken actif en mémoire
    */
   isAuthenticated() {
-    return Boolean(this.getToken());
+    return Boolean(getAccessToken());
   },
 };
 
