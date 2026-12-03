@@ -1,4 +1,17 @@
 /**
+ * Configuration & constantes partagées O'Liv Maroc
+ */
+export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
+
+export const STORAGE_KEYS = Object.freeze({
+  AUTH_USER: 'oliv_auth_user',
+  DEMO_USER: 'oliv_demo_user',
+  DELIVERIES: 'oliv_deliveries',
+  DATA_VERSION: 'oliv_data_version',
+  LANG: 'oliv_lang',
+});
+
+/**
  * Rôles utilisateurs du backend O'Liv
  */
 export const RoleUtilisateur = Object.freeze({
@@ -10,6 +23,37 @@ export const RoleUtilisateur = Object.freeze({
   ADMIN: 'ADMIN',
 });
 
+/**
+ * Mapping officiel entre rôles backend (JWT/Spring) et rôles UI
+ */
+export const BACKEND_TO_UI_ROLE = Object.freeze({
+  EXPEDITEUR_PARTICULIER: 'client',
+  EXPEDITEUR_PRO: 'merchant',
+  LIVREUR: 'driver',
+  OPERATEUR_DISPATCH: 'dispatch',
+  FINANCE: 'finance',
+  ADMIN: 'admin',
+});
+
+export const UI_TO_BACKEND_ROLE = Object.freeze({
+  client: RoleUtilisateur.EXPEDITEUR_PARTICULIER,
+  merchant: RoleUtilisateur.EXPEDITEUR_PRO,
+  driver: RoleUtilisateur.LIVREUR,
+  dispatch: RoleUtilisateur.OPERATEUR_DISPATCH,
+  finance: RoleUtilisateur.FINANCE,
+  admin: RoleUtilisateur.ADMIN,
+});
+
+export function mapBackendRoleToUi(role) {
+  if (!role) return null;
+  return BACKEND_TO_UI_ROLE[role] || role;
+}
+
+export function mapUiRoleToBackend(role) {
+  if (!role) return null;
+  return UI_TO_BACKEND_ROLE[role] || role;
+}
+
 export const RoleLabels = Object.freeze({
   [RoleUtilisateur.EXPEDITEUR_PARTICULIER]: 'Expéditeur Particulier',
   [RoleUtilisateur.EXPEDITEUR_PRO]: 'Expéditeur Professionnel',
@@ -18,6 +62,22 @@ export const RoleLabels = Object.freeze({
   [RoleUtilisateur.FINANCE]: 'Finance & Trésorerie',
   [RoleUtilisateur.ADMIN]: 'Administrateur',
 });
+
+/**
+ * Avatars par défaut centralisés (évite les URLs dupliquées dans les composants)
+ */
+export const DEFAULT_AVATARS = Object.freeze({
+  client: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+  driver: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+  merchant: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+  admin: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+  dispatch: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+  finance: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+});
+
+export function getDefaultAvatar(uiRole) {
+  return DEFAULT_AVATARS[uiRole] || DEFAULT_AVATARS.client;
+}
 
 /**
  * Statuts des commandes
@@ -73,10 +133,10 @@ export const TypeDemandeLabels = Object.freeze({
  * Types de véhicule requis
  */
 export const TypeVehicule = Object.freeze({
-  ECO: 'ECO',     // Vélo
-  MOTO: 'MOTO',   // Moto / Scooter
-  AUTO: 'AUTO',   // Voiture
-  PRO: 'PRO',     // Utilitaire
+  ECO: 'ECO',
+  MOTO: 'MOTO',
+  AUTO: 'AUTO',
+  PRO: 'PRO',
 });
 
 export const TypeVehiculeLabels = Object.freeze({
