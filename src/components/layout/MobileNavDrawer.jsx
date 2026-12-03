@@ -1,10 +1,27 @@
-import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import {
+  Gauge,
+  Headphones,
+  Home,
+  Info,
+  Languages,
+  LogIn,
+  LogOut,
+  Megaphone,
+  PlusCircle,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { useDeliveries } from '../../hooks/useDeliveries';
+import { useI18n } from '../../i18n/i18nContextDef';
+import { getDefaultAvatar } from '../../constants';
 import logoTransparent from '../../assets/logo-transparent.png';
 
 export const MobileNavDrawer = ({ isOpen, onClose }) => {
-  const { currentUser, logoutUser, openCreateModal } = useApp();
+  const { user: currentUser, logout } = useAuth();
+  const { openCreateModal } = useDeliveries();
+  const { lang, toggleLang, t } = useI18n();
   const navigate = useNavigate();
 
   if (!isOpen) return null;
@@ -16,7 +33,7 @@ export const MobileNavDrawer = ({ isOpen, onClose }) => {
       navigate('/driver-dashboard');
     } else if (currentUser.role === 'merchant') {
       navigate('/merchant-dashboard');
-    } else if (currentUser.role === 'admin') {
+    } else if (currentUser.role === 'admin' || currentUser.role === 'dispatch' || currentUser.role === 'finance') {
       navigate('/admin-dashboard');
     } else {
       navigate('/client-dashboard');
@@ -25,36 +42,27 @@ export const MobileNavDrawer = ({ isOpen, onClose }) => {
 
   return (
     <>
-      <div className="mobile-nav-backdrop open" onClick={onClose} style={{ display: 'block' }}></div>
+      <div className="mobile-nav-backdrop open" onClick={onClose} style={{ display: 'block' }} />
       <aside className="mobile-nav-drawer open" aria-label="Navigation mobile" style={{ display: 'flex' }}>
         <div className="mobile-drawer-header">
           <NavLink to="/" onClick={onClose} className="brand-wrapper">
             <img src={logoTransparent} alt="O'liv Maroc" style={{ height: '38px', width: 'auto' }} />
           </NavLink>
           <button type="button" className="mobile-drawer-close-btn" onClick={onClose} aria-label="Fermer le menu">
-            <i className="fa-solid fa-xmark"></i>
+            <X size={16} />
           </button>
         </div>
 
-        {/* User profile card in drawer */}
         {currentUser && (
           <div className="mobile-drawer-user-card" onClick={handleProfileClick} style={{ display: 'flex', cursor: 'pointer' }}>
             <img
-              src={currentUser.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'}
-              alt="Avatar"
+              src={currentUser.avatar || getDefaultAvatar(currentUser.role)}
+              alt={currentUser.name}
               className="mobile-drawer-avatar"
             />
             <div className="mobile-drawer-user-info">
               <strong>{currentUser.name}</strong>
-              <span className="badge-role">
-                {currentUser.role === 'driver'
-                  ? 'Livreur'
-                  : currentUser.role === 'merchant'
-                  ? 'Marchand'
-                  : currentUser.role === 'admin'
-                  ? 'Administrateur'
-                  : 'Client'}
-              </span>
+              <span className="badge-role">{t(`roles.${currentUser.role}`, currentUser.role)}</span>
             </div>
             <button
               type="button"
@@ -63,48 +71,29 @@ export const MobileNavDrawer = ({ isOpen, onClose }) => {
                 e.stopPropagation();
                 handleProfileClick();
               }}
-              title="Mon Tableau de bord"
+              title={t('nav.dashboard')}
             >
-              <i className="fa-solid fa-gauge-high"></i>
+              <Gauge size={15} />
             </button>
           </div>
         )}
 
-        {/* Navigation List */}
         <nav className="mobile-drawer-nav">
-          <NavLink
-            to="/"
-            onClick={onClose}
-            className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}
-            end
-          >
-            <i className="fa-solid fa-house"></i> <span>Accueil</span>
+          <NavLink to="/" onClick={onClose} className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`} end>
+            <Home size={16} /> <span>{t('nav.home')}</span>
           </NavLink>
-          <NavLink
-            to="/annonces"
-            onClick={onClose}
-            className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}
-          >
-            <i className="fa-solid fa-bullhorn"></i> <span>Les Annonces</span>
+          <NavLink to="/annonces" onClick={onClose} className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}>
+            <Megaphone size={16} /> <span>{t('nav.listings')}</span>
           </NavLink>
-          <NavLink
-            to="/about"
-            onClick={onClose}
-            className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}
-          >
-            <i className="fa-solid fa-circle-info"></i> <span>À Propos</span>
+          <NavLink to="/about" onClick={onClose} className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}>
+            <Info size={16} /> <span>{t('nav.about')}</span>
           </NavLink>
-          <NavLink
-            to="/contact"
-            onClick={onClose}
-            className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}
-          >
-            <i className="fa-solid fa-headset"></i> <span>Contact</span>
+          <NavLink to="/contact" onClick={onClose} className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}>
+            <Headphones size={16} /> <span>{t('nav.contact')}</span>
           </NavLink>
         </nav>
 
-        {/* Quick Action */}
-        <div className="mobile-drawer-actions">
+        <div className="mobile-drawer-actions" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <button
             type="button"
             className="btn btn-black btn-block"
@@ -113,11 +102,13 @@ export const MobileNavDrawer = ({ isOpen, onClose }) => {
               openCreateModal();
             }}
           >
-            <i className="fa-solid fa-plus-circle" style={{ color: '#10b981' }}></i> Publier une Course
+            <PlusCircle size={16} color="#10b981" /> {t('nav.publishRide')}
+          </button>
+          <button type="button" className="btn btn-outline btn-block" onClick={toggleLang}>
+            <Languages size={15} /> {lang === 'fr' ? 'العربية (RTL)' : 'Français (LTR)'}
           </button>
         </div>
 
-        {/* Auth Buttons */}
         {!currentUser ? (
           <div className="mobile-drawer-auth" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <button
@@ -128,7 +119,7 @@ export const MobileNavDrawer = ({ isOpen, onClose }) => {
                 navigate('/login');
               }}
             >
-              <i className="fa-solid fa-right-to-bracket"></i> Connexion
+              <LogIn size={15} /> {t('nav.login')}
             </button>
             <button
               type="button"
@@ -138,7 +129,7 @@ export const MobileNavDrawer = ({ isOpen, onClose }) => {
                 navigate('/register');
               }}
             >
-              <i className="fa-solid fa-user-plus"></i> Inscription
+              <UserPlus size={15} /> {t('nav.register')}
             </button>
           </div>
         ) : (
@@ -146,21 +137,21 @@ export const MobileNavDrawer = ({ isOpen, onClose }) => {
             <button
               type="button"
               className="btn btn-outline btn-block"
-              onClick={() => {
+              onClick={async () => {
                 onClose();
-                logoutUser();
+                await logout();
                 navigate('/');
               }}
               style={{ color: '#ef4444', borderColor: '#fecaca' }}
             >
-              <i className="fa-solid fa-power-off"></i> Se déconnecter
+              <LogOut size={15} /> {t('nav.logout')}
             </button>
           </div>
         )}
 
         <div className="mobile-drawer-footer">
-          <p><i className="fa-solid fa-shield-halved" style={{ color: '#10b981' }}></i> 100% Cash COD • 0% Commission</p>
-          <small>© 2026 O'liv Maroc SARL</small>
+          <span>{t('brand')}</span>
+          <small>Tout. Partout. Pour vous.</small>
         </div>
       </aside>
     </>

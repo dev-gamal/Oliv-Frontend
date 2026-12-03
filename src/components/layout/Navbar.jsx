@@ -1,16 +1,27 @@
-import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import {
+  Bell,
+  Headphones,
+  Home,
+  Info,
+  Languages,
+  LogIn,
+  Megaphone,
+  Menu,
+  Power,
+  UserPlus,
+} from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { useNotifications } from '../../hooks/useUI';
+import { useI18n } from '../../i18n/i18nContextDef';
+import { getDefaultAvatar } from '../../constants';
+import AppIcon from '../common/AppIcon';
 import logoTransparent from '../../assets/logo-transparent.png';
 
 export const Navbar = ({ onToggleMobileNav }) => {
-  const {
-    currentUser,
-    logoutUser,
-    notifications,
-    isNotificationsOpen,
-    setIsNotificationsOpen
-  } = useApp();
+  const { user: currentUser, logout } = useAuth();
+  const { notifications, isNotificationsOpen, setIsNotificationsOpen } = useNotifications();
+  const { lang, toggleLang, t } = useI18n();
   const navigate = useNavigate();
 
   const handleProfileClick = () => {
@@ -19,7 +30,7 @@ export const Navbar = ({ onToggleMobileNav }) => {
       navigate('/driver-dashboard');
     } else if (currentUser.role === 'merchant') {
       navigate('/merchant-dashboard');
-    } else if (currentUser.role === 'admin') {
+    } else if (currentUser.role === 'admin' || currentUser.role === 'dispatch' || currentUser.role === 'finance') {
       navigate('/admin-dashboard');
     } else {
       navigate('/client-dashboard');
@@ -29,64 +40,68 @@ export const Navbar = ({ onToggleMobileNav }) => {
   const getRoleBadge = (role) => {
     switch (role) {
       case 'driver':
-        return { label: 'Livreur (Transporteur)', color: '#18181b' };
+        return { label: t('roles.driver'), color: '#18181b' };
       case 'merchant':
-        return { label: 'Marchand Pro (Boutique)', color: '#059669' };
+        return { label: t('roles.merchant'), color: '#059669' };
+      case 'dispatch':
+        return { label: t('roles.dispatch'), color: '#2563eb' };
+      case 'finance':
+        return { label: t('roles.finance'), color: '#7c3aed' };
       case 'admin':
-        return { label: 'Admin (Superviseur)', color: '#dc2626' };
+        return { label: t('roles.admin'), color: '#dc2626' };
       case 'client':
       default:
-        return { label: 'Client (Expéditeur)', color: '#059669' };
+        return { label: t('roles.client'), color: '#059669' };
     }
+  };
+
+  const handleLogout = async (e) => {
+    e.stopPropagation();
+    await logout();
+    navigate('/');
   };
 
   return (
     <header className="navbar">
       <div className="container navbar-inner">
-        {/* Brand Logo */}
         <NavLink to="/" className="brand-wrapper">
           <img src={logoTransparent} alt="O'liv Maroc" className="brand-logo-img" />
         </NavLink>
 
-        {/* Desktop Navigation Links */}
         <ul className="nav-links">
           <li>
-            <NavLink
-              to="/"
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              end
-            >
-              <i className="fa-solid fa-house"></i> Accueil
+            <NavLink to="/" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} end>
+              <Home size={15} /> {t('nav.home')}
             </NavLink>
           </li>
           <li>
-            <NavLink
-              to="/annonces"
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            >
-              <i className="fa-solid fa-bullhorn"></i> Les Annonces
+            <NavLink to="/annonces" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Megaphone size={15} /> {t('nav.listings')}
             </NavLink>
           </li>
           <li>
-            <NavLink
-              to="/about"
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            >
-              <i className="fa-solid fa-circle-info"></i> À Propos
+            <NavLink to="/about" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Info size={15} /> {t('nav.about')}
             </NavLink>
           </li>
           <li>
-            <NavLink
-              to="/contact"
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            >
-              <i className="fa-solid fa-headset"></i> Contact
+            <NavLink to="/contact" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Headphones size={15} /> {t('nav.contact')}
             </NavLink>
           </li>
         </ul>
 
-        {/* Right side Actions */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="btn btn-outline btn-sm"
+            title={lang === 'fr' ? 'التبديل إلى العربية' : 'Passer en Français'}
+            style={{ padding: '0.35rem 0.7rem', fontSize: '0.75rem' }}
+          >
+            <Languages size={14} /> {lang === 'fr' ? 'العربية' : 'FR'}
+          </button>
+
           {!currentUser ? (
             <>
               <button
@@ -94,28 +109,28 @@ export const Navbar = ({ onToggleMobileNav }) => {
                 className="btn btn-outline btn-sm nav-auth-desktop-btn"
                 onClick={() => navigate('/login')}
               >
-                <i className="fa-solid fa-right-to-bracket"></i> Connexion
+                <LogIn size={14} /> {t('nav.login')}
               </button>
               <button
                 type="button"
                 className="btn btn-black btn-sm nav-auth-desktop-btn"
                 onClick={() => navigate('/register')}
               >
-                <i className="fa-solid fa-user-plus"></i> Inscription
+                <UserPlus size={14} /> {t('nav.register')}
               </button>
             </>
           ) : (
             <div
               className="user-profile-badge"
               onClick={handleProfileClick}
-              title="Accéder à mon Dashboard"
+              title={t('nav.dashboard')}
               style={{ display: 'flex', cursor: 'pointer' }}
             >
               <img
-                src={currentUser.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'}
+                src={currentUser.avatar || getDefaultAvatar(currentUser.role)}
                 alt={currentUser.name}
               />
-              <div className="user-profile-meta-wrap" style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+              <div className="user-profile-meta-wrap" style={{ display: 'flex', flexDirection: 'column', textAlign: 'start' }}>
                 <span className="user-profile-name" style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--oliv-black)' }}>
                   {currentUser.name}
                 </span>
@@ -129,14 +144,10 @@ export const Navbar = ({ onToggleMobileNav }) => {
               <button
                 type="button"
                 className="user-profile-logout-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  logoutUser();
-                  navigate('/');
-                }}
-                title="Se déconnecter"
+                onClick={handleLogout}
+                title={t('nav.logout')}
                 style={{
-                  marginLeft: '8px',
+                  marginInlineStart: '8px',
                   background: '#f4f4f5',
                   border: '1px solid #e4e4e7',
                   borderRadius: '50%',
@@ -146,22 +157,20 @@ export const Navbar = ({ onToggleMobileNav }) => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: '#ef4444',
-                  fontSize: '0.75rem',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
                 }}
               >
-                <i className="fa-solid fa-power-off"></i>
+                <Power size={13} />
               </button>
             </div>
           )}
 
-          {/* Notification Bell */}
           <div className="nav-notification-wrap" style={{ position: 'relative' }}>
             <button
               type="button"
               className="nav-bell-btn"
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-              title="Notifications en direct"
+              title={t('nav.notificationsLive')}
               style={{
                 width: '38px',
                 height: '38px',
@@ -173,10 +182,10 @@ export const Navbar = ({ onToggleMobileNav }) => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                position: 'relative'
+                position: 'relative',
               }}
             >
-              <i className="fa-regular fa-bell"></i>
+              <Bell size={16} />
               {notifications.length > 0 && (
                 <span
                   className="nav-bell-badge"
@@ -194,7 +203,7 @@ export const Navbar = ({ onToggleMobileNav }) => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    border: '2px solid #ffffff'
+                    border: '2px solid #ffffff',
                   }}
                 >
                   {notifications.length}
@@ -208,7 +217,7 @@ export const Navbar = ({ onToggleMobileNav }) => {
                 style={{
                   display: 'block',
                   position: 'absolute',
-                  right: 0,
+                  insetInlineEnd: 0,
                   top: '46px',
                   width: '320px',
                   background: '#ffffff',
@@ -217,7 +226,7 @@ export const Navbar = ({ onToggleMobileNav }) => {
                   boxShadow: 'var(--shadow-float)',
                   zIndex: 1000,
                   padding: '0.85rem',
-                  overflow: 'hidden'
+                  overflow: 'hidden',
                 }}
               >
                 <div
@@ -227,44 +236,49 @@ export const Navbar = ({ onToggleMobileNav }) => {
                     alignItems: 'center',
                     borderBottom: '1px solid var(--oliv-gray-100)',
                     paddingBottom: '0.5rem',
-                    marginBottom: '0.5rem'
+                    marginBottom: '0.5rem',
                   }}
                 >
                   <strong style={{ fontSize: '0.85rem', color: 'var(--oliv-black)' }}>
-                    Notifications Live
+                    {t('nav.notificationsLive')}
                   </strong>
                   <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700 }}>
-                    <i className="fa-solid fa-circle" style={{ fontSize: '0.5rem' }}></i> En direct
+                    ● {t('nav.live')}
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '260px', overflowY: 'auto' }}>
-                  {notifications.map((notif) => (
-                    <div
-                      key={notif.id}
-                      style={{
-                        padding: '0.5rem',
-                        borderRadius: 'var(--radius-sm)',
-                        background: '#fafaf9',
-                        border: '1px solid var(--oliv-gray-200)',
-                        fontSize: '0.78rem'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: notif.color || '#10b981' }}>
-                        <i className={`fa-solid ${notif.icon || 'fa-bell'}`}></i>
-                        <span>{notif.title}</span>
+                  {notifications.length === 0 ? (
+                    <p style={{ fontSize: '0.78rem', color: 'var(--oliv-gray-500)', padding: '0.5rem 0' }}>
+                      {t('nav.noNotifications')}
+                    </p>
+                  ) : (
+                    notifications.map((notif) => (
+                      <div
+                        key={notif.id}
+                        style={{
+                          padding: '0.5rem',
+                          borderRadius: 'var(--radius-sm)',
+                          background: '#fafaf9',
+                          border: '1px solid var(--oliv-gray-200)',
+                          fontSize: '0.78rem',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: notif.color || '#10b981' }}>
+                          <AppIcon name={notif.icon || 'fa-bell'} size={14} />
+                          <span>{notif.title}</span>
+                        </div>
+                        <p style={{ margin: '3px 0 0', color: 'var(--oliv-gray-500)', fontSize: '0.72rem' }}>
+                          {notif.text}
+                        </p>
+                        <span style={{ fontSize: '0.65rem', color: 'var(--oliv-gray-400)' }}>{notif.time}</span>
                       </div>
-                      <p style={{ margin: '3px 0 0', color: 'var(--oliv-gray-500)', fontSize: '0.72rem' }}>
-                        {notif.text}
-                      </p>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--oliv-gray-400)' }}>{notif.time}</span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Mobile Hamburger Toggle Button */}
           <button
             type="button"
             className="mobile-menu-toggle-btn"
@@ -272,7 +286,7 @@ export const Navbar = ({ onToggleMobileNav }) => {
             aria-label="Menu navigation"
             title="Menu"
           >
-            <i className="fa-solid fa-bars"></i>
+            <Menu size={18} />
           </button>
         </div>
       </div>
