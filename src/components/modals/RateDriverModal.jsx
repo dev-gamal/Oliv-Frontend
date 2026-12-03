@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useState } from 'react';
+import { Check, Star, X } from 'lucide-react';
+import { useModals, useToastActions } from '../../hooks/useUI';
 
 export const RateDriverModal = () => {
-  const { modalState, closeAllModals, showToast } = useApp();
+  const { modalState, closeAllModals } = useModals();
+  const { showToast } = useToastActions();
+
   const [rating, setRating] = useState(5);
-  const [selectedChips, setSelectedChips] = useState(['⚡ Très ponctuel', '🤝 Courtois & Pro']);
+  const [selectedChips, setSelectedChips] = useState(['Très ponctuel', 'Courtois & Pro']);
   const [comment, setComment] = useState('Livraison très rapide, colis manipulé avec beaucoup de soin. Je recommande vivement ce transporteur !');
 
-  const isOpen = modalState.rate;
-
-  if (!isOpen) return null;
+  if (!modalState.rate) return null;
 
   const toggleChip = (label) => {
     setSelectedChips((prev) =>
@@ -36,28 +37,35 @@ export const RateDriverModal = () => {
         <div className="modal-header">
           <div className="modal-title-wrap">
             <div className="modal-icon-badge" style={{ background: '#f4f4f5', color: '#059669' }}>
-              <i className="fa-solid fa-star"></i>
+              <Star size={18} />
             </div>
             <div>
               <h3 className="modal-title">Évaluer votre livraison</h3>
-              <p className="modal-subtitle">Votre avis aide les autres clients O'liv Maroc</p>
+              <p className="modal-subtitle">Votre avis aide les autres clients O&apos;liv Maroc</p>
             </div>
           </div>
           <button type="button" className="modal-close-btn" onClick={closeAllModals}>
-            <i className="fa-solid fa-xmark"></i>
+            <X size={16} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body" style={{ textAlign: 'center' }}>
-            <div className="star-rating-box">
+            <div className="star-rating-box" style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
               {[1, 2, 3, 4, 5].map((star) => (
-                <i
+                <button
                   key={star}
-                  className={`fa-solid fa-star ${star <= rating ? 'active' : ''}`}
+                  type="button"
                   onClick={() => setRating(star)}
-                  style={{ cursor: 'pointer', fontSize: '1.8rem', margin: '0 4px', color: star <= rating ? '#eab308' : '#e2e8f0' }}
-                ></i>
+                  style={{ cursor: 'pointer', background: 'none', border: 'none', padding: '2px' }}
+                  aria-label={`${star} étoiles`}
+                >
+                  <Star
+                    size={28}
+                    color={star <= rating ? '#eab308' : '#cbd5e1'}
+                    fill={star <= rating ? '#eab308' : 'none'}
+                  />
+                </button>
               ))}
             </div>
 
@@ -66,7 +74,7 @@ export const RateDriverModal = () => {
             </p>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', marginBottom: '1.25rem' }}>
-              {['⚡ Très ponctuel', '🛡️ Colis intact', '🤝 Courtois & Pro', '📞 Bonne communication'].map((chip) => (
+              {['Très ponctuel', 'Colis intact', 'Courtois & Pro', 'Bonne communication'].map((chip) => (
                 <span
                   key={chip}
                   className={`meta-chip size-badge ${selectedChips.includes(chip) ? 'selected' : ''}`}
@@ -74,7 +82,7 @@ export const RateDriverModal = () => {
                     cursor: 'pointer',
                     background: selectedChips.includes(chip) ? '#ecfdf5' : '#f4f4f5',
                     color: selectedChips.includes(chip) ? '#047857' : '#71717a',
-                    border: selectedChips.includes(chip) ? '1px solid #10b981' : '1px solid #e4e4e7'
+                    border: selectedChips.includes(chip) ? '1px solid #10b981' : '1px solid #e4e4e7',
                   }}
                   onClick={() => toggleChip(chip)}
                 >
@@ -91,7 +99,7 @@ export const RateDriverModal = () => {
                 onChange={(e) => setComment(e.target.value)}
                 rows="3"
                 placeholder="Décrivez votre expérience avec le transporteur..."
-              ></textarea>
+              />
             </div>
           </div>
 
@@ -100,7 +108,7 @@ export const RateDriverModal = () => {
               Passer
             </button>
             <button type="submit" className="btn btn-black">
-              <i className="fa-solid fa-check"></i> Publier mon avis
+              <Check size={15} /> Publier mon avis
             </button>
           </div>
         </form>

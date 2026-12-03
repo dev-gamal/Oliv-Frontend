@@ -1,10 +1,12 @@
-import React from 'react';
-import { useApp } from '../../context/AppContext';
+import { Printer, Receipt, X } from 'lucide-react';
+import { useDeliveries } from '../../hooks/useDeliveries';
+import { useModals } from '../../hooks/useUI';
 import { INITIAL_DRIVERS } from '../../data/mockData';
 import logoTransparent from '../../assets/logo-transparent.png';
 
 export const ReceiptModal = () => {
-  const { deliveries, modalState, closeAllModals } = useApp();
+  const { deliveries } = useDeliveries();
+  const { modalState, closeAllModals } = useModals();
 
   const isOpen = modalState.receipt;
   const colisId = modalState.receiptColisId;
@@ -23,15 +25,15 @@ export const ReceiptModal = () => {
         <div className="modal-header">
           <div className="modal-title-wrap">
             <div className="modal-icon-badge">
-              <i className="fa-solid fa-receipt"></i>
+              <Receipt size={18} />
             </div>
             <div>
-              <h3 className="modal-title">Bordereau & Facture de Livraison</h3>
-              <p className="modal-subtitle">Document officiel certifié O'liv Maroc</p>
+              <h3 className="modal-title">Bordereau &amp; Facture de Livraison</h3>
+              <p className="modal-subtitle">Document officiel certifié O&apos;liv Maroc</p>
             </div>
           </div>
           <button type="button" className="modal-close-btn" onClick={closeAllModals}>
-            <i className="fa-solid fa-xmark"></i>
+            <X size={16} />
           </button>
         </div>
 
@@ -40,13 +42,13 @@ export const ReceiptModal = () => {
             <div className="receipt-header-row">
               <div>
                 <img src={logoTransparent} alt="O'liv Maroc" style={{ height: '44px', marginBottom: '6px' }} />
-                <p style={{ fontSize: '0.75rem', color: 'var(--oliv-gray-500)' }}>O'liv Maroc SARL • ICE: 003184920000045</p>
+                <p style={{ fontSize: '0.75rem', color: 'var(--oliv-gray-500)' }}>O&apos;liv Maroc SARL • ICE: 003184920000045</p>
                 <p style={{ fontSize: '0.75rem', color: 'var(--oliv-gray-500)' }}>Bd Zerktouni, Casablanca • www.oliv.ma</p>
               </div>
               <div className="receipt-official-stamp">
-                <span>★ O'LIV ★</span>
+                <span>★ O&apos;LIV ★</span>
                 <span>CERTIFIÉ</span>
-                <span>LIVRÉ & PAYÉ</span>
+                <span>LIVRÉ &amp; PAYÉ</span>
               </div>
             </div>
 
@@ -110,7 +112,7 @@ export const ReceiptModal = () => {
             Fermer
           </button>
           <button type="button" className="btn btn-black" onClick={() => window.print()}>
-            <i className="fa-solid fa-print"></i> Imprimer / Enregistrer PDF
+            <Printer size={15} /> Imprimer / Enregistrer PDF
           </button>
         </div>
       </div>

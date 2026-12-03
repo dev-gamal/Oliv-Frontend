@@ -1,9 +1,14 @@
-import React from 'react';
-import { useApp } from '../../context/AppContext';
 import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Lock, Radar, Store } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { useModals, useToastActions } from '../../hooks/useUI';
+import { USE_MOCKS } from '../../constants';
+import { playNotificationChime } from '../../utils/audio';
 
 export const ClientLimitModal = () => {
-  const { modalState, closeAllModals, openGpsTracking, loginAsMerchant } = useApp();
+  const { loginAsDemoRole } = useAuth();
+  const { modalState, closeAllModals, openGpsTracking } = useModals();
+  const { showToast } = useToastActions();
   const navigate = useNavigate();
 
   if (!modalState.clientLimit) return null;
@@ -22,8 +27,16 @@ export const ClientLimitModal = () => {
 
   const handleUpgradeMerchant = () => {
     closeAllModals();
-    loginAsMerchant();
-    navigate('/merchant-dashboard');
+    if (USE_MOCKS) {
+      const user = loginAsDemoRole('merchant');
+      if (user) {
+        playNotificationChime('success');
+        showToast('Connexion réussie', `Connecté en tant que ${user.name} (Marchand Pro E-commerce)`, 'success');
+        navigate('/merchant-dashboard');
+        return;
+      }
+    }
+    navigate('/register');
   };
 
   return (
@@ -39,12 +52,11 @@ export const ClientLimitModal = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '1.75rem',
             margin: '0 auto 1.2rem',
-            boxShadow: '0 4px 14px rgba(217, 119, 6, 0.2)'
+            boxShadow: '0 4px 14px rgba(217, 119, 6, 0.2)',
           }}
         >
-          <i className="fa-solid fa-lock"></i>
+          <Lock size={26} />
         </div>
 
         <span
@@ -55,11 +67,13 @@ export const ClientLimitModal = () => {
             fontWeight: 800,
             fontSize: '0.75rem',
             marginBottom: '10px',
-            display: 'inline-block',
-            border: '1px solid #fca5a5'
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            border: '1px solid #fca5a5',
           }}
         >
-          <i className="fa-solid fa-triangle-exclamation"></i> RÈGLE COMPTE CLIENT PARTICULIER
+          <AlertTriangle size={13} /> RÈGLE COMPTE CLIENT PARTICULIER
         </span>
 
         <h3 style={{ fontWeight: 800, fontSize: '1.35rem', color: 'var(--oliv-black)', marginBottom: '0.6rem' }}>
@@ -67,10 +81,9 @@ export const ClientLimitModal = () => {
         </h3>
 
         <p style={{ fontSize: '0.88rem', color: 'var(--oliv-gray-600)', lineHeight: '1.55', marginBottom: '1.35rem' }}>
-          En tant que <strong>Client Particulier</strong>, vous pouvez publier <strong>1 seul colis à la fois</strong>. Vous devez attendre que votre colis actif actuel soit marqué <strong>« Livré avec succès »</strong> avant de pouvoir publier une nouvelle demande.
+          En tant que <strong>Client Particulier</strong>, vous pouvez publier <strong>1 seul colis à la fois</strong>. Vous devez attendre que votre colis actif actuel soit marqué <strong>&laquo; Livré avec succès &raquo;</strong> avant de pouvoir publier une nouvelle demande.
         </p>
 
-        {/* Active Delivery Card Mini */}
         <div style={{ background: '#f8fafc', border: '1px solid var(--oliv-gray-200)', borderRadius: 'var(--radius-lg)', padding: '1.1rem', textAlign: 'left', marginBottom: '1.35rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontWeight: 900, fontSize: '0.95rem', color: 'var(--oliv-black)' }}>
@@ -90,11 +103,10 @@ export const ClientLimitModal = () => {
           </div>
         </div>
 
-        {/* Marchand Pro Promo */}
         <div style={{ background: '#f4f4f5', border: '1.5px dashed #e4e4e7', borderRadius: 'var(--radius-lg)', padding: '1rem', marginBottom: '1.5rem', textAlign: 'left' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-            <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#0c0c0e', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', flexShrink: 0 }}>
-              <i className="fa-solid fa-store"></i>
+            <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#0c0c0e', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Store size={16} />
             </div>
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#18181b' }}>
@@ -107,10 +119,9 @@ export const ClientLimitModal = () => {
           </div>
         </div>
 
-        {/* Actions */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           <button type="button" className="btn btn-black" onClick={handleTrackOrView} style={{ width: '100%', fontSize: '0.9rem', padding: '0.75rem' }}>
-            <i className="fa-solid fa-satellite-dish"></i> Suivre mon colis actif en cours
+            <Radar size={15} /> Suivre mon colis actif en cours
           </button>
           <button
             type="button"
@@ -118,7 +129,7 @@ export const ClientLimitModal = () => {
             onClick={handleUpgradeMerchant}
             style={{ width: '100%', fontSize: '0.85rem', borderColor: '#059669', color: '#18181b', padding: '0.7rem', fontWeight: 700, background: '#ffffff' }}
           >
-            <i className="fa-solid fa-store"></i> Passer au Compte Marchand (Publications Illimitées)
+            <Store size={15} /> Passer au Compte Marchand (Publications Illimitées)
           </button>
           <button
             type="button"

@@ -1,35 +1,39 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import L from 'leaflet';
-import { useApp } from '../../context/AppContext';
+import { ArrowLeftRight, CheckCheck, Crosshair, Flag, MapPin, X } from 'lucide-react';
+import { useModals, useToastActions } from '../../hooks/useUI';
 import { MOROCCAN_CITIES } from '../../data/mockData';
 import { playNotificationChime } from '../../utils/audio';
 
 export const RoutePickerModal = ({ onRouteConfirmed }) => {
-  const { modalState, setModalState, showToast } = useApp();
+  const { modalState, closeRoutePickerModal } = useModals();
+  const { showToast } = useToastActions();
+
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef({ origin: null, dest: null, line: null });
+  const activeModeRef = useRef('origin');
 
   const [activeMode, setActiveMode] = useState('origin');
   const [origin, setOrigin] = useState({
     city: 'Casablanca',
     address: 'Maârif',
-    coords: { lat: 33.5852, lng: -7.6322 }
+    coords: { lat: 33.5852, lng: -7.6322 },
   });
   const [dest, setDest] = useState({
     city: 'Rabat',
     address: 'Agdal',
-    coords: { lat: 34.0080, lng: -6.8520 }
+    coords: { lat: 34.008, lng: -6.852 },
   });
   const [distanceKm, setDistanceKm] = useState(86.4);
 
   const isOpen = modalState.routePicker;
 
-  const close = () => {
-    setModalState((prev) => ({ ...prev, routePicker: false }));
-  };
+  useEffect(() => {
+    activeModeRef.current = activeMode;
+  }, [activeMode]);
 
-  const findClosestLocation = (lat, lng) => {
+  const findClosestLocation = useCallback((lat, lng) => {
     let closestCity = MOROCCAN_CITIES[0];
     let minDistance = Infinity;
 
@@ -50,9 +54,55 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
     }
 
     return { city: closestCity.name, address };
-  };
+  }, []);
 
-  // Initialize or update map
+  const updateMarkers = useCallback(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (markersRef.current.origin) map.removeLayer(markersRef.current.origin);
+    if (markersRef.current.dest) map.removeLayer(markersRef.current.dest);
+    if (markersRef.current.line) map.removeLayer(markersRef.current.line);
+
+    const originIcon = L.divIcon({
+      className: 'custom-leaflet-marker route-picker-origin-marker',
+      html: `<div style="background:#059669;color:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(5,150,105,0.45);border:3px solid white;font-size:13px;font-weight:900;">A</div>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 34],
+    });
+
+    const destIcon = L.divIcon({
+      className: 'custom-leaflet-marker route-picker-dest-marker',
+      html: `<div style="background:#0c0c0e;color:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,0.45);border:3px solid white;font-size:13px;font-weight:900;">B</div>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 34],
+    });
+
+    const mOrigin = L.marker([origin.coords.lat, origin.coords.lng], { icon: originIcon }).addTo(map);
+    const mDest = L.marker([dest.coords.lat, dest.coords.lng], { icon: destIcon }).addTo(map);
+
+    const line = L.polyline(
+      [
+        [origin.coords.lat, origin.coords.lng],
+        [dest.coords.lat, dest.coords.lng],
+      ],
+      { color: '#059669', weight: 3.5, dashArray: '6, 8', opacity: 0.9 }
+    ).addTo(map);
+
+    markersRef.current = { origin: mOrigin, dest: mDest, line };
+
+    const distMeters = L.latLng(origin.coords.lat, origin.coords.lng).distanceTo(
+      L.latLng(dest.coords.lat, dest.coords.lng)
+    );
+    setDistanceKm(Math.max(0.8, distMeters / 1000));
+
+    const bounds = L.latLngBounds([
+      [origin.coords.lat, origin.coords.lng],
+      [dest.coords.lat, dest.coords.lng],
+    ]);
+    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 12 });
+  }, [origin, dest]);
+
   useEffect(() => {
     if (!isOpen) {
       if (mapInstanceRef.current) {
@@ -68,25 +118,24 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
       if (!mapInstanceRef.current) {
         const map = L.map(mapContainerRef.current, {
           zoomControl: true,
-          attributionControl: false
+          attributionControl: false,
         }).setView([33.8, -7.2], 7);
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 18
+          maxZoom: 18,
         }).addTo(map);
 
         map.on('click', (e) => {
-          const lat = e.latlng.lat;
-          const lng = e.latlng.lng;
+          const { lat, lng } = e.latlng;
           const loc = findClosestLocation(lat, lng);
 
-          if (activeMode === 'origin') {
+          if (activeModeRef.current === 'origin') {
             setOrigin({ city: loc.city, address: loc.address, coords: { lat, lng } });
             setActiveMode('dest');
-            showToast('Départ positionné', 'Point de départ placé ! Cliquez sur la carte pour placer l\'arrivée.', 'info');
+            showToast('Départ positionné', "Point de départ placé ! Cliquez sur la carte pour placer l'arrivée.", 'info');
           } else {
             setDest({ city: loc.city, address: loc.address, coords: { lat, lng } });
-            showToast('Arrivée positionnée', 'Point d\'arrivée placé ! Vérifiez et cliquez sur Valider ce Trajet GPS.', 'success');
+            showToast('Arrivée positionnée', "Point d'arrivée placé ! Vérifiez et cliquez sur Valider ce Trajet GPS.", 'success');
           }
         });
 
@@ -97,70 +146,13 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [isOpen, activeMode]);
-
-  // Update map markers whenever origin or dest changes
-  const updateMarkers = () => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    if (markersRef.current.origin) map.removeLayer(markersRef.current.origin);
-    if (markersRef.current.dest) map.removeLayer(markersRef.current.dest);
-    if (markersRef.current.line) map.removeLayer(markersRef.current.line);
-
-    const originIcon = L.divIcon({
-      className: 'custom-leaflet-marker route-picker-origin-marker',
-      html: `
-        <div style="background:#059669; color:white; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 12px rgba(5,150,105,0.45); border:3px solid white; font-size:15px;">
-          <i class="fa-solid fa-location-dot"></i>
-        </div>
-      `,
-      iconSize: [34, 34],
-      iconAnchor: [17, 34]
-    });
-
-    const destIcon = L.divIcon({
-      className: 'custom-leaflet-marker route-picker-dest-marker',
-      html: `
-        <div style="background:#0c0c0e; color:white; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 12px rgba(0,0,0,0.45); border:3px solid white; font-size:14px;">
-          <i class="fa-solid fa-flag-checkered"></i>
-        </div>
-      `,
-      iconSize: [34, 34],
-      iconAnchor: [17, 34]
-    });
-
-    const mOrigin = L.marker([origin.coords.lat, origin.coords.lng], { icon: originIcon }).addTo(map);
-    const mDest = L.marker([dest.coords.lat, dest.coords.lng], { icon: destIcon }).addTo(map);
-
-    const line = L.polyline(
-      [
-        [origin.coords.lat, origin.coords.lng],
-        [dest.coords.lat, dest.coords.lng]
-      ],
-      { color: '#059669', weight: 3.5, dashArray: '6, 8', opacity: 0.9 }
-    ).addTo(map);
-
-    markersRef.current = { origin: mOrigin, dest: mDest, line };
-
-    const distMeters = L.latLng(origin.coords.lat, origin.coords.lng).distanceTo(
-      L.latLng(dest.coords.lat, dest.coords.lng)
-    );
-    const calculatedKm = Math.max(0.8, distMeters / 1000);
-    setDistanceKm(calculatedKm);
-
-    const bounds = L.latLngBounds([
-      [origin.coords.lat, origin.coords.lng],
-      [dest.coords.lat, dest.coords.lng]
-    ]);
-    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 12 });
-  };
+  }, [isOpen, findClosestLocation, showToast, updateMarkers]);
 
   useEffect(() => {
     if (mapInstanceRef.current) {
       updateMarkers();
     }
-  }, [origin, dest]);
+  }, [updateMarkers]);
 
   const locateUserGps = () => {
     if (!navigator.geolocation) {
@@ -170,8 +162,7 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
     showToast('Recherche GPS...', 'Acquisition de vos coordonnées satellites...', 'info');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
+        const { latitude: lat, longitude: lng } = pos.coords;
         const loc = findClosestLocation(lat, lng);
         setOrigin({ city: loc.city, address: loc.address, coords: { lat, lng } });
         setActiveMode('dest');
@@ -197,7 +188,7 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
     if (onRouteConfirmed) {
       onRouteConfirmed({ origin, dest, distanceKm });
     }
-    close();
+    closeRoutePickerModal();
     playNotificationChime('success');
     showToast('Trajet GPS Configuré !', `Trajet appliqué (${distanceKm.toFixed(1)} km).`, 'success');
   };
@@ -205,20 +196,20 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay active" onClick={(e) => e.target === e.currentTarget && close()}>
+    <div className="modal-overlay active" onClick={(e) => e.target === e.currentTarget && closeRoutePickerModal()}>
       <div className="modal-container modal-lg" style={{ maxWidth: '820px' }}>
         <div className="modal-header">
           <div className="modal-title-wrap">
             <div className="modal-icon-badge" style={{ background: '#0c0c0e', color: '#ffffff' }}>
-              <i className="fa-solid fa-map-location-dot"></i>
+              <MapPin size={18} />
             </div>
             <div>
-              <h3 className="modal-title">Localiser Départ & Arrivée sur Carte GPS</h3>
+              <h3 className="modal-title">Localiser Départ &amp; Arrivée sur Carte GPS</h3>
               <p className="modal-subtitle">Cliquez sur la carte pour définir vos 2 adresses</p>
             </div>
           </div>
-          <button type="button" className="modal-close-btn" onClick={close}>
-            <i className="fa-solid fa-xmark"></i>
+          <button type="button" className="modal-close-btn" onClick={closeRoutePickerModal}>
+            <X size={16} />
           </button>
         </div>
 
@@ -230,14 +221,14 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
                 className={`route-picker-mode-btn ${activeMode === 'origin' ? 'active' : ''}`}
                 onClick={() => setActiveMode('origin')}
               >
-                <i className="fa-solid fa-location-dot" style={{ color: '#059669' }}></i> 1. Point de Départ
+                <MapPin size={14} color="#059669" /> 1. Point de Départ
               </button>
               <button
                 type="button"
                 className={`route-picker-mode-btn ${activeMode === 'dest' ? 'active' : ''}`}
                 onClick={() => setActiveMode('dest')}
               >
-                <i className="fa-solid fa-flag-checkered" style={{ color: '#ef4444' }}></i> 2. Point d'Arrivée
+                <Flag size={14} color="#ef4444" /> 2. Point d&apos;Arrivée
               </button>
             </div>
 
@@ -248,7 +239,7 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
                 onClick={locateUserGps}
                 style={{ fontSize: '0.76rem', padding: '6px 12px', borderRadius: '9999px' }}
               >
-                <i className="fa-solid fa-location-crosshairs" style={{ color: '#059669' }}></i> Ma position GPS
+                <Crosshair size={14} color="#059669" /> Ma position GPS
               </button>
               <button
                 type="button"
@@ -257,7 +248,7 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
                 style={{ fontSize: '0.76rem', padding: '6px 10px', borderRadius: '9999px' }}
                 title="Inverser Départ et Arrivée"
               >
-                <i className="fa-solid fa-arrow-right-arrow-left"></i>
+                <ArrowLeftRight size={14} />
               </button>
             </div>
           </div>
@@ -279,16 +270,16 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
                 fontWeight: 700,
                 pointerEvents: 'none',
                 backdropFilter: 'blur(4px)',
-                boxShadow: '0 2px 10px rgba(0,0,0,0.3)'
+                boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
               }}
             >
               {activeMode === 'origin' ? (
-                <span>
-                  <i className="fa-solid fa-location-dot" style={{ color: '#10b981' }}></i> Cliquez pour placer le <b>Point de Départ (Ramassage)</b>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <MapPin size={13} color="#10b981" /> Cliquez pour placer le <b>Point de Départ (Ramassage)</b>
                 </span>
               ) : (
-                <span>
-                  <i className="fa-solid fa-flag-checkered" style={{ color: '#ef4444' }}></i> Cliquez pour placer le <b>Point d'Arrivée (Livraison)</b>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <Flag size={13} color="#ef4444" /> Cliquez pour placer le <b>Point d&apos;Arrivée (Livraison)</b>
                 </span>
               )}
             </div>
@@ -297,7 +288,7 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
           <div className="route-picker-summary-card">
             <div>
               <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <i className="fa-solid fa-circle-dot"></i> Départ (Ramassage)
+                <MapPin size={12} /> Départ (Ramassage)
               </div>
               <div style={{ fontWeight: 900, fontSize: '0.95rem', color: '#0c0c0e', marginTop: '2px' }}>{origin.city}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--oliv-gray-500)' }}>{origin.address}</div>
@@ -313,7 +304,7 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
-                <i className="fa-solid fa-flag-checkered"></i> Arrivée (Livraison)
+                <Flag size={12} /> Arrivée (Livraison)
               </div>
               <div style={{ fontWeight: 900, fontSize: '0.95rem', color: '#0c0c0e', marginTop: '2px' }}>{dest.city}</div>
               <div style={{ fontSize: '0.75rem', color: 'var(--oliv-gray-500)' }}>{dest.address}</div>
@@ -322,7 +313,7 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
         </div>
 
         <div className="modal-footer" style={{ padding: '1rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--oliv-gray-200)' }}>
-          <button type="button" className="btn btn-outline" onClick={close} style={{ padding: '0.75rem 1.25rem' }}>
+          <button type="button" className="btn btn-outline" onClick={closeRoutePickerModal} style={{ padding: '0.75rem 1.25rem' }}>
             Annuler
           </button>
           <button
@@ -340,10 +331,10 @@ export const RoutePickerModal = ({ onRouteConfirmed }) => {
               alignItems: 'center',
               gap: '8px',
               boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
-              cursor: 'pointer'
+              cursor: 'pointer',
             }}
           >
-            <i className="fa-solid fa-check-double"></i> Valider ce Trajet GPS (Remplir les Adresses)
+            <CheckCheck size={16} /> Valider ce Trajet GPS (Remplir les Adresses)
           </button>
         </div>
       </div>
