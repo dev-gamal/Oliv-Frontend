@@ -4,9 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  define: {
-    global: 'window',
-  },
   server: {
     port: 5173, // Autorisé dans SecurityConfig & WebSocketConfig
   },

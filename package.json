@@ -20,7 +20,6 @@
     "react-hook-form": "^7.92.0",
     "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.18.6",
-    "sockjs-client": "^1.6.1",
     "yup": "^1.7.1"
   },
   "devDependencies": {
