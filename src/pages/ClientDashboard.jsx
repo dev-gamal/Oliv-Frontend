@@ -85,11 +85,12 @@ export default function ClientDashboard() {
     if (!mapInstance.current) {
       mapInstance.current = L.map(mapRef.current, {
         zoomControl: true,
-        attributionControl: false,
+        attributionControl: true,
       }).setView([33.5731, -7.5898], 11);
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(mapInstance.current);
     }
 
